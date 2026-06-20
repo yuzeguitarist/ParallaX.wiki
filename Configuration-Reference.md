@@ -1,0 +1,170 @@
+# Configuration Reference
+
+> Navigation: [Index](Home) | [Getting Started](<Getting-Started-&-CLI-Reference>) | [Deployment](Deployment)
+
+Configuration is TOML. `Config::load` reads the file, parses it through Serde,
+resolves relative replay-cache paths, validates semantic constraints, and on
+Unix rejects group/world-readable secret files.
+
+## Top-level fields
+
+| Field | Type | Required | Meaning |
+|---|---:|---:|---|
+| `mode` | `"client"` or `"server"` | yes | Selects which section must be present. |
+| `[crypto]` | table | yes | Shared cryptographic material. |
+| `[traffic]` | table | no | Padding, timing, cover traffic, and stream-count settings. Defaults are speed-first. |
+| `[udp]` | table | no | Experimental UDP/QUIC fast plane. Off by default; see the `[udp]` section below. |
+| `[client]` | table | client mode | Local SOCKS and remote server settings. |
+| `[server]` | table | server mode | Listener, fallback, target, replay, and server secrets. |
+
+## `[crypto]`
+
+| Field | Required | Validation |
+|---|---:|---|
+| `psk` | yes | Base64 string that decodes to at least 32 bytes. |
+
+The same PSK must appear in both generated configs. It is part of ClientHello
+authentication and the hybrid rekey sandwich input.
+
+## `[traffic]`
+
+| Field | Default | Validation |
+|---|---:|---|
+| `min_padding` | `0` | `max_padding >= min_padding` |
+| `max_padding` | `0` | Must leave room for a TLS ApplicationData payload. |
+| `min_delay_ms` | `0` | `max_delay_ms >= min_delay_ms` |
+| `max_delay_ms` | `0` | `0` disables timing jitter. |
+| `cover_min_interval_ms` | `0` | `cover_max_interval_ms >= cover_min_interval_ms` |
+| `cover_max_interval_ms` | `0` | `0` disables cover traffic. |
+| `max_concurrent_streams` | `4` | Must be at least `1`; values above `1` enable authenticated session multiplexing. |
+
+Generated configs set every traffic-shaping value to `0` except
+`max_concurrent_streams = 4`. This keeps the default path speed-first while
+allowing several browser-originated SOCKS streams to share one authenticated
+ParallaX session.
+
+## `[client]`
+
+| Field | Required | Validation / meaning |
+|---|---:|---|
+| `listen` | yes | Socket address for local SOCKS5. Must bind to loopback because SOCKS5 has no authentication. |
+| `server_addr` | yes | Remote ParallaX server as `host:port`; IPv6 literals must be bracketed. |
+| `sni` | yes | SNI sent in the camouflage TLS handshake. |
+| `server_public_key` | yes | Base64 X25519 server public key, exactly 32 bytes. |
+| `server_identity_public_key` | yes | Base64 ML-DSA-87 server identity public key. |
+
+## `[server]`
+
+| Field | Required | Validation / meaning |
+|---|---:|---|
+| `listen` | yes | Server bind address, usually `0.0.0.0:443`. |
+| `fallback_addr` | yes | Real TLS origin used for unauthenticated/probe traffic. |
+| `data_target` | no | Fixed upstream target for authenticated data. If omitted, the client CONNECT command chooses the target. |
+| `private_key` | yes | Base64 X25519 server secret key, exactly 32 bytes. |
+| `identity_secret_key` | yes | Base64 ML-DSA-87 server identity secret key. |
+| `replay_cache_path` | no | Defaults to `/var/lib/parallax/parallax-replay.cache`; relative paths resolve relative to the config file. |
+| `authorized_sni` | yes | Non-empty SNI allowlist for authenticated ClientHellos. Matching is case-insensitive. |
+| `strict_tls13` | no | Defaults to `true`; fallback ServerHello must negotiate TLS 1.3 when enabled. |
+| `replay_cache_capacity` | no | Default `49152`. Bounded capacity of the persistent replay cache; pairs with the freshness window to fail closed when full. |
+| `max_concurrent_per_source_v4` | no | Default `256`. Concurrency cap (not a rate limit) per IPv4 /32 source; high so shared/CGNAT addresses are not throttled. |
+| `max_concurrent_per_source_v6` | no | Default `256`. Concurrency cap per IPv6 source prefix; separate from v4 because a prefix aggregates many endpoints. |
+| `source_ipv6_prefix_len` | no | Default `64`. Prefix length used to group IPv6 sources for the per-source cap. |
+| `first_record_wait_floor_ms` | no | Default `8000`. Floor for the client-facing first-record wait (a measurement-resistant timeout). |
+| `first_record_wait_jitter_ms` | no | Default `7000`. Upward jitter added to the first-record wait floor. |
+| `fallback_idle_floor_ms` | no | Default `600000` (10 min; min enforced `5000`). Per-gap idle backstop for the camouflage relay; resets on every byte, so it only fires on a fully silent connection. |
+| `fallback_idle_jitter_ms` | no | Default `60000`. Upward jitter on the idle backstop. |
+| `tcp_congestion` | no | Optional Linux TCP congestion-control algorithm for relay sockets (e.g. `"bbr"`, `"cubic"`) to match the camouflage origin's CDN; unset keeps the kernel default, and an unavailable algorithm is logged and ignored. |
+
+## `[udp]`
+
+The experimental UDP/QUIC fast plane. It is **off by default**; with
+`enabled = false` the runtime is byte-identical to TCP-only, so this whole table
+can be omitted (generated configs do not include it). Enabling requires matched
+binaries on both ends. Only two knobs are LIVE today; the rest are parsed and
+validated for forward-compatibility but **not yet honored** (setting one logs a
+startup warning so an inert knob is not mistaken for an active one).
+
+| Field | Default | Status | Meaning |
+|---|---:|---|---|
+| `enabled` | `false` | LIVE | Turn the UDP/QUIC fast plane on (both ends). |
+| `probe_timeout_ms` | `300` | LIVE | Happy-Eyeballs UDP probe timeout before committing to TCP-only. Must be ≥ 1 when enabled. |
+| `cc` | `"bbr"` | RESERVED | Congestion controller: `"bbr"` (safe default) or `"brutal"` (Hysteria-style, opt-in, detectable). Phase 3. |
+| `brutal_up_mbps` | `0` | RESERVED | Declared uplink Mbps for Brutal; `0` means unset. Required with `brutal_down_mbps` when `cc = "brutal"` unless `ignore_client_bandwidth` is set. |
+| `brutal_down_mbps` | `0` | RESERVED | Declared downlink Mbps for Brutal; `0` means unset. |
+| `ignore_client_bandwidth` | `false` | RESERVED | Let the server override the client-declared Brutal bandwidth. |
+| `fec_profile` | `"adaptive"` | RESERVED | Forward error correction: `"off"`, `"adaptive"` (loss×RTT-gated), or `"rs"` (Reed-Solomon). Phase 3. |
+| `port_hop` | `false` | RESERVED | UDP port hopping (Phase 2 camouflage). |
+| `masque_front` | unset | RESERVED | SNI/host to front the masquerading HTTP/3 face on; unset keeps the TCP `sni`. Phase 2. |
+| `ech` | `false` | RESERVED | Encrypted ClientHello for the QUIC face (Phase 2). |
+
+Validation only runs when `enabled = true`: `probe_timeout_ms` must be non-zero,
+`cc = "brutal"` requires the two Brutal bandwidths (unless
+`ignore_client_bandwidth`), and `masque_front` (if set) must be non-empty. The
+QUIC client already emits a Safari-26 H3-shaped ClientHello by default, but the
+fast plane stays off by default and is not yet a production-ready operator mode,
+so enabling it is for throughput experimentation, not censorship-resistant
+production use.
+
+## Generated server example
+
+```toml
+mode = "server"
+
+[crypto]
+psk = "base64..."
+
+[traffic]
+min_padding = 0
+max_padding = 0
+min_delay_ms = 0
+max_delay_ms = 0
+cover_min_interval_ms = 0
+cover_max_interval_ms = 0
+max_concurrent_streams = 4
+
+[server]
+listen = "0.0.0.0:443"
+fallback_addr = "cloudflare.com:443"
+private_key = "base64-x25519-secret"
+identity_secret_key = "base64-mldsa-secret"
+replay_cache_path = "/var/lib/parallax/parallax-replay.cache"
+authorized_sni = ["cloudflare.com"]
+strict_tls13 = true
+```
+
+## Generated client example
+
+```toml
+mode = "client"
+
+[crypto]
+psk = "same-base64-psk"
+
+[traffic]
+min_padding = 0
+max_padding = 0
+min_delay_ms = 0
+max_delay_ms = 0
+cover_min_interval_ms = 0
+cover_max_interval_ms = 0
+max_concurrent_streams = 4
+
+[client]
+listen = "127.0.0.1:1080"
+server_addr = "203.0.113.10:443"
+sni = "cloudflare.com"
+server_public_key = "base64-x25519-public"
+server_identity_public_key = "base64-mldsa-public"
+```
+
+## Security-sensitive loader behavior
+
+- Config files must be owned by the current Unix user.
+- Group/world permission bits are rejected.
+- The server replay-cache path is normalized before use.
+- Secret strings are passed through best-effort memory hardening before the
+  long-lived client/server/speed paths continue.
+
+Related pages: [Replay Protection](Replay-Protection),
+[Systemd Service & Security Hardening](<Systemd-Service-&-Security-Hardening>),
+and [Padding & Timing Profiles](<Padding-&-Timing-Profiles>).
