@@ -68,5 +68,3 @@ Prefer a fallback origin that:
 
 Related pages: [TLS Camouflage Layer](TLS-Camouflage-Layer) and
 [Deployment](Deployment).
-
-<!-- wiki-sync e2e test: remove after verification -->
