@@ -13,6 +13,7 @@
 | What ParallaX is and what it is not | [ParallaX Overview](ParallaX-Overview) |
 | How to build, generate configs, run, and verify | [Getting Started & CLI Reference](<Getting-Started-&-CLI-Reference>) |
 | How the client, server, TLS camouflage, crypto, and relay fit together | [Core Architecture](Core-Architecture) |
+| How the experimental UDP/QUIC fast plane works (off by default) | [QUIC Fast Plane](QUIC-Fast-Plane) |
 | What every TOML field means | [Configuration Reference](Configuration-Reference) |
 | How pages, concepts, source files, and search terms relate | [Documentation Metadata & Search Graph](Documentation-Metadata-Search-Graph) |
 | How VPS deployment works | [Deployment](Deployment) and [VPS Deployment Script](VPS-Deployment-Script) |
@@ -57,6 +58,13 @@
 6. [Padding & Timing Profiles](<Padding-&-Timing-Profiles>)
 7. [Cover Traffic](Cover-Traffic)
 
+### Experimental QUIC fast plane
+
+1. [Transport Layer](Transport-Layer)
+2. [QUIC Fast Plane](QUIC-Fast-Plane)
+3. [QUIC Origin-Splice & Active-Probing Resistance](<QUIC-Origin-Splice-&-Active-Probing-Resistance>)
+4. [HTTP/3 Fingerprint Façade](HTTP-3-Fingerprint-Facade)
+
 ### Validation and research path
 
 1. [Probing & Benchmarking](<Probing-&-Benchmarking>)
@@ -88,16 +96,21 @@
 - [ClientHello Authentication (PSK + X25519)](<ClientHello-Authentication-(PSK-+-X25519)>)
 - [Session Key Derivation & AEAD Transport](<Session-Key-Derivation-&-AEAD-Transport>)
 - [Post-Quantum Cryptography (ML-KEM & ML-DSA)](<Post-Quantum-Cryptography-(ML-KEM-&-ML-DSA)>)
+- [Hand-Rolled ML-DSA-87](Hand-Rolled-ML-DSA-87)
 - [Replay Protection](Replay-Protection)
+- [Secret Store & Sealed Configs](<Secret-Store-&-Sealed-Configs>)
 - [TLS Camouflage Layer](TLS-Camouflage-Layer)
 - [ClientHello Builder & Browser Profiles](<ClientHello-Builder-&-Browser-Profiles>)
 - [Stateful Safari TLS Camouflage Backend](Stateful-Safari-TLS-Camouflage-Backend)
 - [HTTP/2 Fingerprinting](HTTP-2-Fingerprinting)
+- [HTTP/3 Fingerprint Façade](HTTP-3-Fingerprint-Facade)
 - [Traffic Obfuscation](Traffic-Obfuscation)
 - [Padding & Timing Profiles](<Padding-&-Timing-Profiles>)
 - [Cover Traffic](Cover-Traffic)
 - [Transport Layer](Transport-Layer)
 - [TCP Camouflage Transport](TCP-Camouflage-Transport)
+- [QUIC Fast Plane](QUIC-Fast-Plane)
+- [QUIC Origin-Splice & Active-Probing Resistance](<QUIC-Origin-Splice-&-Active-Probing-Resistance>)
 - [GFW Simulator & QUIC Research](<GFW-Simulator-&-QUIC-Research>)
 - [Probing & Benchmarking](<Probing-&-Benchmarking>)
 - [Camouflage Target Probe](Camouflage-Target-Probe)
